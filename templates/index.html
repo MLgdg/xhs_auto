@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>小红书自动发帖</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+      min-height: 100vh; padding: 24px;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    h1 { color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.15); font-size: 28px; }
+    .sub { color: rgba(255,255,255,.85); margin: 4px 0 20px; font-size: 14px; }
+    .card {
+      background: #fff; border-radius: 14px; padding: 20px;
+      box-shadow: 0 6px 20px rgba(0,0,0,.07); margin-bottom: 16px;
+    }
+    .card h2 { font-size: 16px; color: #333; margin-bottom: 14px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 160px; }
+    label { font-size: 12px; color: #888; }
+    input[type=text], input[type=number] {
+      padding: 8px 12px; border: 1px solid #e0e0e0; border-radius: 8px;
+      font-size: 14px; outline: none; transition: border .2s;
+    }
+    input:focus { border-color: #ff5a5f; }
+    button {
+      padding: 8px 18px; border: none; border-radius: 8px; cursor: pointer;
+      font-size: 13px; font-weight: 600; transition: all .15s; white-space: nowrap;
+    }
+    .btn-primary { background: #ff5a5f; color: #fff; }
+    .btn-primary:hover { background: #e0484d; }
+    .btn-success { background: #2ecc71; color: #fff; }
+    .btn-warn { background: #f39c12; color: #fff; }
+    .btn-danger { background: #e74c3c; color: #fff; }
+    .btn-ghost { background: #ecf0f1; color: #555; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .login-status { display: flex; align-items: center; gap: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .dot.green { background: #2ecc71; }
+    .dot.red { background: #e74c3c; }
+    .dot.gray { background: #bdc3c7; }
+    .login-text { font-size: 13px; color: #666; }
+    .mode-tabs { display: flex; gap: 0; margin-bottom: 14px; }
+    .mode-tab {
+      padding: 6px 16px; font-size: 13px; cursor: pointer;
+      border: 1px solid #ddd; background: #fafafa; color: #666; transition: all .15s;
+    }
+    .mode-tab:first-child { border-radius: 6px 0 0 6px; }
+    .mode-tab:last-child { border-radius: 0 6px 6px 0; }
+    .mode-tab.active { background: #ff5a5f; color: #fff; border-color: #ff5a5f; }
+    .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .stat { background: #fafafa; padding: 12px; border-radius: 10px; text-align: center; }
+    .stat .v { font-size: 20px; font-weight: 700; color: #ff5a5f; }
+    .stat .k { font-size: 11px; color: #999; margin-top: 2px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+    .badge.on { background: #2ecc71; color: #fff; }
+    .badge.off { background: #95a5a6; color: #fff; }
+    .list { list-style: none; }
+    .list li {
+      padding: 8px 10px; border-left: 3px solid #ff5a5f; background: #fafafa;
+      margin-bottom: 6px; border-radius: 4px;
+    }
+    .list li .t { font-weight: 600; color: #333; font-size: 13px; }
+    .list li .c { color: #888; font-size: 12px; margin-top: 2px; }
+    .empty { color: #ccc; font-size: 13px; padding: 6px 0; }
+    .err {
+      background: #fff3f3; color: #c0392b; padding: 8px 10px;
+      border-radius: 6px; font-size: 12px; white-space: pre-wrap; margin-top: 10px;
+    }
+    .toast {
+      position: fixed; top: 16px; right: 16px; padding: 10px 16px;
+      background: #333; color: #fff; border-radius: 8px; z-index: 99;
+      opacity: 0; transition: opacity .3s; font-size: 13px;
+    }
+    .toast.show { opacity: 1; }
+    @media (max-width: 600px) {
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+      .field { min-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌹 小红书自动发帖</h1>
+  <p class="sub">AI 生成内容 → 定时 / 间隔自动发布 → 一次登录持续发帖</p>
+
+  <div class="card">
+    <h2>① 账号登录</h2>
+    <div class="login-status">
+      <span class="dot gray" id="loginDot"></span>
+      <span class="login-text" id="loginText">检查中…</span>
+      <button class="btn-warn" onclick="doLogin()">扫码登录</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>② 生成内容</h2>
+    <div class="row">
+      <div class="field">
+        <label>主题方向</label>
+        <input id="topic" type="text" placeholder="例：副业赚钱 / 心理学冷知识 / 理财避坑" />
+      </div>
+      <div class="field" style="max-width:100px;">
+        <label>条数</label>
+        <input id="count" type="number" value="20" min="1" max="30" />
+      </div>
+      <button class="btn-primary" onclick="doGenerate()">🤖 生成</button>
+      <button class="btn-ghost" onclick="doClear()">清空队列</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ 自动发帖</h2>
+    <div class="mode-tabs">
+      <div class="mode-tab active" data-mode="interval" onclick="switchMode('interval')">间隔模式</div>
+      <div class="mode-tab" data-mode="schedule" onclick="switchMode('schedule')">定时模式</div>
+    </div>
+    <div id="modeInterval" class="row">
+      <div class="field" style="max-width:180px;">
+        <label>发帖间隔（分钟）</label>
+        <input id="interval" type="number" value="60" min="1" />
+      </div>
+      <button class="btn-success" onclick="doStart()">▶ 开始</button>
+      <button class="btn-danger" onclick="doStop()">■ 停止</button>
+    </div>
+    <div id="modeSchedule" class="row" style="display:none;">
+      <div class="field">
+        <label>每日发帖时间（逗号分隔，如 08:00,12:30,18:00）</label>
+        <input id="scheduleTimes" type="text" placeholder="08:00,12:30,18:00" />
+      </div>
+      <button class="btn-success" onclick="doStart()">▶ 开始</button>
+      <button class="btn-danger" onclick="doStop()">■ 停止</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📊 状态 <span id="badge" class="badge off">已停止</span></h2>
+    <div class="stat-grid">
+      <div class="stat"><div class="v" id="sQueue">0</div><div class="k">队列待发</div></div>
+      <div class="stat"><div class="v" id="sPosted">0</div><div class="k">已发布</div></div>
+      <div class="stat"><div class="v" id="sInterval">-</div><div class="k">间隔/模式</div></div>
+      <div class="stat"><div class="v" id="sNext">-</div><div class="k">下次发布</div></div>
+    </div>
+    <div id="errBox" style="display:none;"><div class="err" id="errMsg"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>📝 队列预览</h2>
+    <ul class="list" id="preview"><li class="empty">暂无</li></ul>
+  </div>
+
+  <div class="card">
+    <h2>✅ 最近发布</h2>
+    <ul class="list" id="posted"><li class="empty">暂无</li></ul>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+let currentMode = 'interval';
+
+function esc(str) {
+  const el = document.createElement('span');
+  el.textContent = str;
+  return el.innerHTML;
+}
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+async function api(path, body) {
+  const opts = { method: body !== undefined ? 'POST' : 'GET' };
+  if (body !== undefined) {
+    opts.headers = { 'Content-Type': 'application/json' };
+    opts.body = JSON.stringify(body);
+  }
+  const resp = await fetch(path, opts);
+  return resp.json();
+}
+
+function switchMode(mode) {
+  currentMode = mode;
+  $$('.mode-tab').forEach(tab => tab.classList.toggle('active', tab.dataset.mode === mode));
+  $('#modeInterval').style.display = mode === 'interval' ? 'flex' : 'none';
+  $('#modeSchedule').style.display = mode === 'schedule' ? 'flex' : 'none';
+}
+
+async function doLogin() {
+  const r = await api('/api/login', {});
+  toast(r.msg || '已触发');
+}
+
+async function doGenerate() {
+  const topic = $('#topic').value.trim();
+  const count = parseInt($('#count').value) || 20;
+  if (!topic) { toast('请填写主题'); return; }
+  toast('生成中，请稍候…');
+  const r = await api('/api/generate', { topic, count });
+  toast(r.msg);
+  refresh();
+}
+
+async function doStart() {
+  const topic = $('#topic').value.trim();
+  const body = { topic, mode: currentMode };
+  if (currentMode === 'interval') {
+    body.interval_minutes = parseInt($('#interval').value) || 60;
+  } else {
+    const raw = $('#scheduleTimes').value.trim();
+    body.schedule_times = raw ? raw.split(',').map(s => s.trim()).filter(Boolean) : [];
+    if (!body.schedule_times.length) { toast('请填写定时时间'); return; }
+  }
+  const r = await api('/api/start', body);
+  toast(r.msg);
+  refresh();
+}
+
+async function doStop() {
+  const r = await api('/api/stop', {});
+  toast(r.msg);
+  refresh();
+}
+
+async function doClear() {
+  if (!confirm('确定清空队列？')) return;
+  const r = await api('/api/clear', {});
+  toast(r.msg);
+  refresh();
+}
+
+function renderList(el, items, emptyText) {
+  el.innerHTML = '';
+  if (items && items.length) {
+    items.forEach(item => {
+      const li = document.createElement('li');
+      const titleDiv = document.createElement('div');
+      titleDiv.className = 't';
+      titleDiv.textContent = item.title || '';
+      const descDiv = document.createElement('div');
+      descDiv.className = 'c';
+      descDiv.textContent = item.content || item.time || '';
+      li.appendChild(titleDiv);
+      li.appendChild(descDiv);
+      el.appendChild(li);
+    });
+  } else {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = emptyText;
+    el.appendChild(li);
+  }
+}
+
+async function refresh() {
+  try {
+    const s = await api('/api/status');
+    const dot = $('#loginDot');
+    const text = $('#loginText');
+    if (s.cookie_valid) {
+      dot.className = 'dot green';
+      text.textContent = '已登录，Cookie 有效';
+    } else {
+      dot.className = 'dot red';
+      text.textContent = '未登录或 Cookie 已失效';
+    }
+    $('#sQueue').textContent = s.queue_size;
+    $('#sPosted').textContent = s.posted_count;
+    $('#sInterval').textContent = s.mode === 'schedule' ? '定时' : (s.interval_minutes || '-') + ' 分钟';
+    $('#sNext').textContent = s.next_post_at || '-';
+    const badge = $('#badge');
+    badge.textContent = s.running ? '运行中' : '已停止';
+    badge.className = s.running ? 'badge on' : 'badge off';
+    renderList($('#preview'), s.queue_preview, '暂无待发');
+    renderList($('#posted'), s.posted_recent, '暂无已发');
+    if (s.last_error) {
+      $('#errBox').style.display = 'block';
+      $('#errMsg').textContent = s.last_error;
+    } else {
+      $('#errBox').style.display = 'none';
+    }
+  } catch (e) {
+    console.error('刷新状态失败:', e);
+  }
+}
+
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>
